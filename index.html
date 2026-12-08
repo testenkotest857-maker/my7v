@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>Мій 7-В</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Одна колонка під телефон: великий дзвінок зверху, нижче розклад або домашка */
+:root{--bg:#f3f5f8;--card:#fff;--fg:#1d2433;--muted:#667085;--line:#dde2ea;--accent:#b04a2c;--on:#fff;--soft:#fbe9d2;--ok:#2f7d55;
+--disp:"Unbounded",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151c;--card:#1b202a;--fg:#eef0f5;--muted:#9aa3b5;--line:#2c3341;--accent:#e57a55;--on:#17110f;--soft:#3a2c20;--ok:#6fcb9a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151c;--card:#1b202a;--fg:#eef0f5;--muted:#9aa3b5;--line:#2c3341;--accent:#e57a55;--on:#17110f;--soft:#3a2c20;--ok:#6fcb9a;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 var(--body)}
+main{max-width:520px;margin:0 auto;padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1{font:700 18px var(--disp);margin:0}
+.sub{color:var(--muted);font-size:13px}
+.bell{background:var(--accent);color:var(--on);border-radius:20px;padding:18px}
+.bell .time{font:700 clamp(40px,14vw,60px)/1.1 var(--disp);font-variant-numeric:tabular-nums;margin-block:6px}
+.bell .name{font-weight:700;font-size:18px}
+.bar{height:6px;border-radius:3px;background:rgb(127 127 127/.4);margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--on)}
+.tabs,.days{display:flex;gap:6px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px}
+.tabs button,.days button{flex:1;min-width:0;font-weight:600}
+button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:12px;align-items:center}
+li.now{border:2px solid var(--accent);background:var(--soft)}
+.num{font:700 14px var(--disp);width:20px;flex:none;text-align:center}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.grow b{display:block}
+.hw{white-space:pre-wrap}
+.done .hw,.done b{text-decoration:line-through;color:var(--muted)}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--ok);flex:none}
+form{display:flex;flex-direction:column;gap:8px}
+select,textarea,input[type=date]{width:100%;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:16px}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+.small{padding:6px 10px;font-size:13px}
+section{display:flex;flex-direction:column;gap:12px}
+</style>
+<main>
+ <header><h1>Мій 7-В</h1><div class="sub">Бершадський ліцей №1 · І семестр 2026–2027</div></header>
+ <div class="bell"><div id="state"></div><div class="time" id="clock">--:--</div><div class="name" id="lesson"></div><div id="next"></div><div class="bar"><i id="prog"></i></div></div>
+ <nav class="tabs"><button id="tS" aria-pressed="true">Розклад</button><button id="tH" aria-pressed="false">Домашка</button></nav>
+ <section id="sched"><div class="days" id="days"></div><ul id="lessons"></ul></section>
+ <section id="home" hidden>
+  <form id="form">
+   <select id="subj" aria-label="Предмет"></select>
+   <textarea id="text" rows="2" placeholder="Що задали? Напр.: §12, вправа 5" aria-label="Завдання"></textarea>
+   <label class="sub" for="due">Здати до (сам ставить наступний урок)</label>
+   <input type="date" id="due">
+   <button class="primary">Додати завдання</button>
+  </form>
+  <div class="sub" id="status">Завантаження…</div>
+  <ul id="list"></ul>
+ </section>
+</main>
+<script>
+const W={1:["Інформ. (1/2)","Алгебра","Біологія","Хімія","Англ. мова","Укр. літ.","Муз. мист."],
+2:["Укр. мова","Заруб. літ.","Фізика","Обр. мист.","Геометрія","Англ. мова","Географія"],
+3:["Заруб. літ.","Фізкульт.","Біологія","Укр. мова","Алгебра","Укр. літ.","Англ. мова"],
+4:["Фізкульт.","Геометрія","Технології","Іст. Укр.","Географія","Укр. мова","ГО"],
+5:["Укр. мова","Фізика","Фізкульт.","Алгебра","Вс. іст.","Англ. мова","ЗБД"]};
+const T=[["08:30","09:15"],["09:25","10:10"],["10:30","11:15"],["11:35","12:20"],["12:40","13:25"],["13:35","14:20"],["14:30","15:15"]];
+const D=["","Пн","Вт","Ср","Чт","Пт"];
+const $=id=>document.getElementById(id);
+const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const sec=s=>{const[h,m]=s.split(":");return h*3600+m*60};
+function now(){ // київський час
+ const p={};new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Kyiv",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).forEach(x=>p[x.type]=x.value);
+ const iso=`${p.year}-${p.month}-${p.day}`;
+ return{iso,day:new Date(iso+"T12:00Z").getUTCDay(),s:+p.hour*3600+ +p.minute*60+ +p.second};
+}
+const fmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
+let sel=Math.min(Math.max(now().day,1),5);if([0,6].includes(now().day))sel=1;
+let cur="";
+function tick(){
+ const n=now(),L=W[n.day];let st,cl,name="",nx="",pr=0,i=-1;
+ if(L){i=T.findIndex(t=>n.s<sec(t[1]));}
+ if(L&&i>=0){const a=sec(T[i][0]),b=sec(T[i][1]);
+  if(n.s>=a){st="До кінця уроку";cl=fmt(b-n.s);name=`${i+1}. ${L[i]} · до ${T[i][1]}`;pr=(n.s-a)/(b-a);nx=L[i+1]?`Далі: ${L[i+1]} о ${T[i+1][0]}`:"Це останній урок"}
+  else{st=i?"Перерва, до уроку лишилось":"До першого уроку";cl=fmt(a-n.s);name=`${i+1}. ${L[i]} · о ${T[i][0]}`;if(i){const p=sec(T[i-1][1]);pr=(n.s-p)/(a-p)}}
+ }else{st=L?"Уроки закінчились":"Сьогодні вихідний";cl="Вільно";const d=n.day>=1&&n.day<5?n.day+1:1;name=`Наступні уроки: ${D[d]}, ${W[d][0]} о 08:30`}
+ $("state").textContent=st;$("clock").textContent=cl;$("lesson").textContent=name;$("next").textContent=nx;$("prog").style.width=pr*100+"%";
+ const key=n.iso+(L&&i>=0&&n.s>=sec(T[i][0])?i:"x");if(key!==cur){cur=key;drawSched()}
+}
+function drawSched(){
+ const n=now();
+ $("days").replaceChildren(...[1,2,3,4,5].map(d=>{const b=el("button",null,D[d]);b.setAttribute("aria-pressed",d===sel);b.onclick=()=>{sel=d;drawSched()};return b}));
+ $("lessons").replaceChildren(...W[sel].map((s,i)=>{const li=el("li");
+  if(sel===n.day&&n.s>=sec(T[i][0])&&n.s<sec(T[i][1]))li.className="now";
+  const g=el("div","grow");g.append(el("b",null,s),el("span","sub",T[i].join(" – ")));
+  const add=el("button","small","+ ДЗ");add.onclick=()=>{$("subj").value=s.replace(" (1/2)","");setDue();show(true);$("text").focus()};
+  li.append(el("span","num",i+1),g,add);return li}));
+}
+function show(h){$("home").hidden=!h;$("sched").hidden=h;$("tH").setAttribute("aria-pressed",h);$("tS").setAttribute("aria-pressed",!h)}
+$("tS").onclick=()=>show(false);$("tH").onclick=()=>show(true);
+[...new Set(Object.values(W).flat().map(s=>s.replace(" (1/2)","")))].sort((a,b)=>a.localeCompare(b,"uk")).forEach(s=>$("subj").add(new Option(s,s)));
+function setDue(){const d=new Date(now().iso+"T12:00Z");for(let k=0;k<7;k++){d.setUTCDate(d.getUTCDate()+1);if((W[d.getUTCDay()]||[]).some(s=>s.startsWith($("subj").value)))break}$("due").value=d.toISOString().slice(0,10)}
+$("subj").onchange=setDue;setDue();
+
+let items=[],col=null,ready=false;
+const KEY="hw7v";
+function local(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return[]}}
+function fail(){$("status").textContent="Не вдалося зберегти. Перевір інтернет і спробуй ще раз."}
+function keep(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch{fail()}}
+function save(it){const{id,...data}=it;if(col)col.doc(id).set(data).catch(fail);else keep()}
+function drawHw(){
+ const left=items.filter(i=>!i.done).length;$("tH").textContent=left?`Домашка (${left})`:"Домашка";
+ if(!ready)return;
+ $("status").textContent=items.length?"":"Поки порожньо. Додай перше завдання вище.";
+ const sorted=[...items].sort((a,b)=>a.done-b.done||String(a.due).localeCompare(String(b.due)));
+ $("list").replaceChildren(...sorted.map(it=>{const li=el("li",it.done?"done":"");
+  const c=el("input");c.type="checkbox";c.checked=!!it.done;c.setAttribute("aria-label","Виконано");c.onchange=()=>{it.done=c.checked;save(it);drawHw()};
+  const g=el("div","grow"),d=String(it.due||"").split("-").reverse().slice(0,2).join(".");
+  g.append(el("b",null,it.subj),el("div","hw",it.text),el("span","sub",d?"Здати до "+d:""));
+  const x=el("button","small","Видалити");x.onclick=()=>{if(x.textContent!=="Точно?"){x.textContent="Точно?";return}items=items.filter(q=>q.id!==it.id);if(col)col.doc(it.id).delete().catch(fail);else keep();drawHw()};
+  li.append(c,g,x);return li}));
+}
+$("form").onsubmit=e=>{e.preventDefault();const text=$("text").value.trim();if(!text||!ready){$("text").focus();return}
+ const it={id:"h"+Date.now(),subj:$("subj").value,text,due:$("due").value,done:false};items.push(it);save(it);$("text").value="";drawHw()};
+function useLocal(){items=local();ready=true;drawHw()}
+(async()=>{
+ try{
+  if(!window.claude)return useLocal();
+  const[db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+  const uid=db&&user?await user.id():null;
+  if(!uid)return useLocal();
+  col=db.collection("data/users/"+uid);
+  col.onSnapshot(s=>{items=s.docs.map(d=>({...d.data(),id:d.id}));ready=true;drawHw()},()=>{$("status").textContent="Не вдалося завантажити завдання. Відкрий сторінку ще раз."});
+ }catch{useLocal()}
+})();
+tick();setInterval(tick,1000);
+</script>
+</body></html>
