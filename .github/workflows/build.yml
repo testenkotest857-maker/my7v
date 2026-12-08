@@ -1,0 +1,18 @@
+name: Build IPA
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir -p Payload/My7V.app
+          xcrun -sdk iphoneos swiftc -target arm64-apple-ios15.0 main.swift -o Payload/My7V.app/My7V
+          cp Info.plist index.html Payload/My7V.app/
+          zip -r My7V.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: My7V
+          path: My7V.ipa
+          
